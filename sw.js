@@ -1,7 +1,7 @@
-const V='carteira-6',F=['./','manifest.webmanifest','icon-192.png','icon-512.png'];
+const V='carteira-7',F=['./','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(V).then(c=>c.addAll(F)))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('carteira-')&&n!==V).map(n=>caches.delete(n)))).then(async()=>{ // reinício único: volta à logo original, sem tocar nos cartões
- if(!await caches.has('reinicio-1')){await caches.delete('icone-proprio');await caches.open('reinicio-1')}
+ if(!await caches.has('reinicio-2')){await caches.delete('icone-proprio');await caches.open('reinicio-2')}
  return self.clients.claim()})));
 // ícone escolhido pela pessoa: fica só no aparelho e entra no manifest na hora
 const comIcone=async r=>{try{const x=await (await caches.open('icone-proprio')).match(new URL('icone-proprio.json',self.registration.scope).href);if(!x||!r)return r;
