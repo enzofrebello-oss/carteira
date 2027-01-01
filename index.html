@@ -71,7 +71,7 @@ header h1{font-size:20px}
 .face.b{transform:rotateY(180deg)}
 .face.empty{box-shadow:none;border:1.5px dashed var(--line);color:var(--soft);padding:24px;line-height:1.5}
 .face img{width:100%;height:100%;pointer-events:none}
-nav{background:#f8f7f8;padding:7px 0 8px;margin-bottom:6px}
+nav{background:#f8f7f8;padding:7px 0 8px;margin-bottom:0;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
 nav button{font-size:11.5px;gap:2px}
 nav svg{width:24px;height:24px}
 nav .on .fillable{fill:currentColor}
@@ -82,7 +82,7 @@ nav .on .cut{stroke:#f8f7f8}
 .item img:not(.cimg){object-fit:contain}
 #cTilt{width:100%;margin:0;padding:0;border:0;background:none;accent-color:#fff;height:32px}
 #crop label{font-size:12px;width:100%;text-align:center}
-</style><style>.face,.face img,.item img{border-radius:0}</style></head><body>
+</style><style>.face,.face img,.item img{border-radius:0}</style><style>html{background:#f8f7f8}body{background:var(--bg)}</style></head><body>
 <header><button id="back" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M21 12H3M10 5l-7 7 7 7"/></svg></button><h1 id="title">Carteira</h1></header>
 <div id="tabs"><button data-side="front" class="on">Frente</button><button data-side="back">Verso</button><i id="line"></i></div>
 <main>
@@ -156,7 +156,7 @@ $('#stage').onpointerup=$('#stage').onpointercancel=e=>{if(!drag)return;const d=
  turn(d.from+Math.max(-1,Math.min(1,half))*180);
  lastMoved=d.moved||Math.hypot(dx,e.clientY-d.y)>8;};
 let lastMoved=false;
-$('#stage').onclick=()=>{const c=current_();if(!lastMoved&&!(c&&c[side]))quickPhoto(c)};
+$('#stage').onclick=()=>{const c=current_();if(!lastMoved)quickPhoto(c)};
 function renderCoupons(){
  const v=$('#vCoupons');v.replaceChildren(el('button',{className:'btn fill block',textContent:'Adicionar cupom',onclick:()=>couponForm()}),el('div',{style:'height:14px'}));
  if(!coupons.length){v.append(el('div',{className:'empty-msg',textContent:'Nenhum cupom guardado.'}));return}
@@ -234,7 +234,7 @@ function quickPhoto(c){
   const d=c?{...c}:{id:'c'+Date.now(),name:'Cartão '+(cards.length+1),type:'Crédito'};d[key]=url;
   await write('cards',s=>s.put(d));cards=await req(store('cards').getAll());current=d.id;pref.set(d.id);side=key;closeSheet();render();
  });
- openSheet(el('h2',{textContent:key==='front'?'Foto da frente':'Foto do verso'}),el('div',{className:'row'},
+ openSheet(el('h2',{textContent:(c&&c[key]?'Trocar ':'')+(c&&c[key]?'foto':'Foto')+(key==='front'?' da frente':' do verso')}),el('div',{className:'row'},
   el('button',{className:'btn fill',textContent:'Tirar foto',onclick:pick('#fCam')}),
   el('button',{className:'btn',textContent:'Galeria',onclick:pick('#fGal')})));
 }
