@@ -349,5 +349,5 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>showSide(b.da
 window.onresize=()=>{if(view==='card')renderCard()};
 (async()=>{try{await openDb()}catch(e){db=null;toast('Neste navegador os cartões não ficam salvos')}cards=await req(store('cards').getAll());coupons=await req(store('coupons').getAll());current=pref.get();render()})();
 </script>
-<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');navigator.storage&&navigator.storage.persist&&navigator.storage.persist()</script>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');navigator.serviceWorker.addEventListener('controllerchange',async()=>icoAplicar(await icoLer()))}navigator.storage&&navigator.storage.persist&&navigator.storage.persist()</script>
 </body></html>
