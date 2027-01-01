@@ -76,6 +76,12 @@ nav button{font-size:11.5px;gap:2px}
 nav svg{width:24px;height:24px}
 nav .on .fillable{fill:currentColor}
 nav .on .cut{stroke:#f8f7f8}
+</style><style>
+.face:not(.empty){background:none;box-shadow:none;overflow:visible}
+.face img{width:auto;height:auto;max-width:100%;max-height:100%;border-radius:18px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.item img:not(.cimg){object-fit:contain}
+#cTilt{width:100%;margin:0;padding:0;border:0;background:none;accent-color:#fff;height:32px}
+#crop label{font-size:12px;width:100%;text-align:center}
 </style></head><body>
 <header><button id="back" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M21 12H3M10 5l-7 7 7 7"/></svg></button><h1 id="title">Carteira</h1></header>
 <div id="tabs"><button data-side="front" class="on">Frente</button><button data-side="back">Verso</button><i id="line"></i></div>
@@ -89,7 +95,8 @@ nav .on .cut{stroke:#f8f7f8}
  <button id="nOptions"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Opções</button>
 </nav>
 <div id="veil" class="hide"><div id="sheet"></div></div>
-<div id="crop" class="hide"><p>Arraste e use dois dedos para encaixar o cartão</p><canvas id="cv"></canvas>
+<div id="crop" class="hide"><p>Arraste os cantos até a borda do cartão</p><canvas id="cv"></canvas>
+ <label>Endireitar<input type="range" id="cTilt" min="-30" max="30" step="0.5" value="0"></label>
  <div class="row"><button class="btn" id="cCancel">Cancelar</button><button class="btn" id="cRotate">Girar</button><button class="btn fill" id="cOk">Usar foto</button></div></div>
 <div id="toast" class="hide"></div>
 <input type="file" id="fCam" accept="image/*" capture="environment" class="hide">
@@ -232,41 +239,59 @@ function quickPhoto(c){
   el('button',{className:'btn',textContent:'Galeria',onclick:pick('#fGal')})));
 }
 
-/* foto: escolher, encaixar e girar */
-let cropDone,cropRatio,src,scale,min,ox,oy,frame,pts=new Map();
+/* foto: escolher e recortar livre, como num editor */
+let cropDone,cropRatio,src,work,tilt=0,rect,k,vx,vy,grab=null;
 const cv=$('#cv'),cx=cv.getContext('2d');
 function choose(sel,ratio,done){cropRatio=ratio;cropDone=done;const i=$(sel);i.value='';i.click()}
 ['#fCam','#fGal'].forEach(s=>$(s).onchange=e=>{
  const f=e.target.files[0];if(!f)return;const url=URL.createObjectURL(f),im=new Image();
- im.onload=()=>{URL.revokeObjectURL(url);const k=Math.min(1,2000/Math.max(im.width,im.height));
-  src=el('canvas',{width:Math.round(im.width*k),height:Math.round(im.height*k)});src.getContext('2d').drawImage(im,0,0,src.width,src.height);
+ im.onload=()=>{URL.revokeObjectURL(url);const q=Math.min(1,2000/Math.max(im.width,im.height));
+  src=el('canvas',{width:Math.round(im.width*q),height:Math.round(im.height*q)});src.getContext('2d').drawImage(im,0,0,src.width,src.height);
   if(!cropRatio)return cropDone(shrink(src,1200));
-  $('#crop').classList.remove('hide');fit();};
+  $('#crop').classList.remove('hide');reset();};
  im.onerror=()=>toast('Não consegui abrir a foto');im.src=url;
 });
-function shrink(c,max){const k=Math.min(1,max/Math.max(c.width,c.height)),o=el('canvas',{width:c.width*k,height:c.height*k});o.getContext('2d').drawImage(c,0,0,o.width,o.height);return o.toDataURL('image/jpeg',.88)}
-function fit(){cv.width=cv.clientWidth;cv.height=cv.clientHeight;
- const h=Math.min(cv.height*.94,cv.width*.88/cropRatio);frame={w:h*cropRatio,h};frame.x=(cv.width-frame.w)/2;frame.y=(cv.height-h)/2;
- min=Math.max(frame.w/src.width,frame.h/src.height);scale=min;ox=(cv.width-src.width*scale)/2;oy=(cv.height-src.height*scale)/2;paint()}
-function clamp(){ox=Math.min(frame.x,Math.max(ox,frame.x+frame.w-src.width*scale));oy=Math.min(frame.y,Math.max(oy,frame.y+frame.h-src.height*scale))}
-function paint(){clamp();cx.clearRect(0,0,cv.width,cv.height);cx.drawImage(src,ox,oy,src.width*scale,src.height*scale);
- cx.fillStyle='rgba(13,14,24,.7)';cx.beginPath();cx.rect(0,0,cv.width,cv.height);cx.roundRect(frame.x,frame.y,frame.w,frame.h,14);cx.fill('evenodd');
- cx.strokeStyle='#fff';cx.lineWidth=2;cx.beginPath();cx.roundRect(frame.x,frame.y,frame.w,frame.h,14);cx.stroke()}
-function zoom(f,px,py){const n=Math.min(min*8,Math.max(min,scale*f));ox=px-(px-ox)*n/scale;oy=py-(py-oy)*n/scale;scale=n}
-cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.offsetX,e.offsetY])};
-cv.onpointerup=cv.onpointercancel=e=>pts.delete(e.pointerId);
-cv.onpointermove=e=>{if(!pts.has(e.pointerId))return;const old=pts.get(e.pointerId),now=[e.offsetX,e.offsetY];
- const other=[...pts].find(([k])=>k!==e.pointerId);pts.set(e.pointerId,now);
- if(other){const o=other[1],d0=Math.hypot(old[0]-o[0],old[1]-o[1]),d1=Math.hypot(now[0]-o[0],now[1]-o[1]);
-  if(d0>0)zoom(d1/d0,(now[0]+o[0])/2,(now[1]+o[1])/2);ox+=(now[0]-old[0])/2;oy+=(now[1]-old[1])/2}
- else{ox+=now[0]-old[0];oy+=now[1]-old[1]}
+function shrink(c,max){const q=Math.min(1,max/Math.max(c.width,c.height)),o=el('canvas',{width:Math.round(c.width*q),height:Math.round(c.height*q)});o.getContext('2d').drawImage(c,0,0,o.width,o.height);return o.toDataURL('image/jpeg',.9)}
+function straighten(){const a=tilt*Math.PI/180,c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a));
+ work=el('canvas',{width:Math.round(src.width*c+src.height*s),height:Math.round(src.width*s+src.height*c)});
+ const g=work.getContext('2d');g.translate(work.width/2,work.height/2);g.rotate(a);g.drawImage(src,-src.width/2,-src.height/2)}
+function layout(){cv.width=cv.clientWidth;cv.height=cv.clientHeight;
+ k=Math.min((cv.width-32)/work.width,(cv.height-32)/work.height);vx=(cv.width-work.width*k)/2;vy=(cv.height-work.height*k)/2}
+function reset(){tilt=0;$('#cTilt').value=0;straighten();layout();
+ rect={x:work.width*.05,y:work.height*.05,w:work.width*.9,h:work.height*.9};paint()}
+function paint(){cx.clearRect(0,0,cv.width,cv.height);cx.drawImage(work,vx,vy,work.width*k,work.height*k);
+ const x=vx+rect.x*k,y=vy+rect.y*k,w=rect.w*k,h=rect.h*k;
+ cx.fillStyle='rgba(13,14,24,.65)';cx.beginPath();cx.rect(0,0,cv.width,cv.height);cx.rect(x,y,w,h);cx.fill('evenodd');
+ cx.strokeStyle='#fff';cx.lineWidth=1.5;cx.strokeRect(x,y,w,h);
+ cx.lineWidth=5;const L=Math.min(22,w/3,h/3);
+ for(const [px,py,dx,dy] of [[x,y,1,1],[x+w,y,-1,1],[x,y+h,1,-1],[x+w,y+h,-1,-1]]){cx.beginPath();cx.moveTo(px+dx*L,py);cx.lineTo(px,py);cx.lineTo(px,py+dy*L);cx.stroke()}}
+cv.onpointerdown=e=>{if(grab)return;cv.setPointerCapture(e.pointerId);
+ const px=(e.offsetX-vx)/k,py=(e.offsetY-vy)/k,m=32/k,r=rect;
+ const inX=px>r.x-m&&px<r.x+r.w+m,inY=py>r.y-m&&py<r.y+r.h+m;if(!inX||!inY)return;
+ const near=(a,b,size)=>Math.abs(a-b)<Math.min(m,size/3)||0;
+ const g={id:e.pointerId,px,py,r:{...r},l:near(px,r.x,r.w)||px<r.x,t:near(py,r.y,r.h)||py<r.y};
+ g.rt=!g.l&&(near(px,r.x+r.w,r.w)||px>r.x+r.w);g.b=!g.t&&(near(py,r.y+r.h,r.h)||py>r.y+r.h);grab=g};
+cv.onpointerup=cv.onpointercancel=e=>{if(grab&&grab.id===e.pointerId)grab=null};
+cv.onpointermove=e=>{if(!grab||grab.id!==e.pointerId)return;
+ const g=grab,o=g.r,dx=(e.offsetX-vx)/k-g.px,dy=(e.offsetY-vy)/k-g.py,min=48/k;
+ const lim=(v,a,b)=>Math.max(a,Math.min(b,v));
+ if(!(g.l||g.t||g.rt||g.b)){rect.x=lim(o.x+dx,0,work.width-o.w);rect.y=lim(o.y+dy,0,work.height-o.h)}
+ else{let x1=o.x,y1=o.y,x2=o.x+o.w,y2=o.y+o.h;
+  if(g.l)x1=lim(x1+dx,0,x2-min);if(g.rt)x2=lim(x2+dx,x1+min,work.width);
+  if(g.t)y1=lim(y1+dy,0,y2-min);if(g.b)y2=lim(y2+dy,y1+min,work.height);
+  rect={x:x1,y:y1,w:x2-x1,h:y2-y1}}
  paint()};
-$('#cRotate').onclick=()=>{const r=el('canvas',{width:src.height,height:src.width}),g=r.getContext('2d');g.translate(r.width,0);g.rotate(Math.PI/2);g.drawImage(src,0,0);src=r;fit()};
-function closeCrop(){$('#crop').classList.add('hide');pts.clear()}
+$('#cTilt').oninput=e=>{const cxr=(rect.x+rect.w/2)-work.width/2,cyr=(rect.y+rect.h/2)-work.height/2;
+ tilt=+e.target.value;straighten();layout();
+ rect.w=Math.min(rect.w,work.width);rect.h=Math.min(rect.h,work.height);
+ rect.x=Math.max(0,Math.min(work.width-rect.w,work.width/2+cxr-rect.w/2));
+ rect.y=Math.max(0,Math.min(work.height-rect.h,work.height/2+cyr-rect.h/2));paint()};
+$('#cRotate').onclick=()=>{const r=el('canvas',{width:src.height,height:src.width}),g=r.getContext('2d');g.translate(r.width,0);g.rotate(Math.PI/2);g.drawImage(src,0,0);src=r;reset()};
+function closeCrop(){$('#crop').classList.add('hide');grab=null}
 $('#cCancel').onclick=closeCrop;
-$('#cOk').onclick=()=>{const w=760,h=Math.round(w/cropRatio),o=el('canvas',{width:w,height:h});
- o.getContext('2d').drawImage(src,(frame.x-ox)/scale,(frame.y-oy)/scale,frame.w/scale,frame.h/scale,0,0,w,h);
- closeCrop();cropDone(o.toDataURL('image/jpeg',.9))};
+$('#cOk').onclick=()=>{const o=el('canvas',{width:Math.round(rect.w),height:Math.round(rect.h)});
+ o.getContext('2d').drawImage(work,rect.x,rect.y,rect.w,rect.h,0,0,o.width,o.height);
+ closeCrop();cropDone(shrink(o,1200))};
 
 /* navegação */
 window.goBack=()=>{
