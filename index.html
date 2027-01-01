@@ -156,7 +156,7 @@ $('#stage').onpointerup=$('#stage').onpointercancel=e=>{if(!drag)return;const d=
  turn(d.from+Math.max(-1,Math.min(1,half))*180);
  lastMoved=d.moved||Math.hypot(dx,e.clientY-d.y)>8;};
 let lastMoved=false;
-$('#stage').onclick=()=>{const c=current_();if(!lastMoved)quickPhoto(c)};
+$('#stage').onclick=()=>{const c=current_();if(!lastMoved&&!(c&&c[side]))quickPhoto(c)};
 function renderCoupons(){
  const v=$('#vCoupons');v.replaceChildren(el('button',{className:'btn fill block',textContent:'Adicionar cupom',onclick:()=>couponForm()}),el('div',{style:'height:14px'}));
  if(!coupons.length){v.append(el('div',{className:'empty-msg',textContent:'Nenhum cupom guardado.'}));return}
