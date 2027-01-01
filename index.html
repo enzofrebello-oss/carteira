@@ -147,7 +147,9 @@ $('#stage').onpointerup=$('#stage').onpointercancel=e=>{if(!drag)return;const d=
  const dx=e.clientX-d.x,fast=Math.abs(dx)>35&&Date.now()-d.t<300;
  let half=Math.round(dx*.75/180);if(!half&&(fast||Math.abs(dx)>90))half=Math.sign(dx);
  turn(d.from+Math.max(-1,Math.min(1,half))*180);
- const c=current_();if(!d.moved&&e.type==='pointerup'&&!(c&&c[side])&&Math.hypot(dx,e.clientY-d.y)<8)quickPhoto(c);};
+ lastMoved=d.moved||Math.hypot(dx,e.clientY-d.y)>8;};
+let lastMoved=false;
+$('#stage').onclick=()=>{const c=current_();if(!lastMoved&&!(c&&c[side]))quickPhoto(c)};
 function renderCoupons(){
  const v=$('#vCoupons');v.replaceChildren(el('button',{className:'btn fill block',textContent:'Adicionar cupom',onclick:()=>couponForm()}),el('div',{style:'height:14px'}));
  if(!coupons.length){v.append(el('div',{className:'empty-msg',textContent:'Nenhum cupom guardado.'}));return}
