@@ -1,4 +1,4 @@
-const V='carteira-2',F=['./','manifest.webmanifest','icon-192.png','icon-512.png'];
+const V='carteira-3',F=['./','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(V).then(c=>c.addAll(F)))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('carteira-')&&n!==V).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 // ícone escolhido pela pessoa: fica só no aparelho e entra no manifest na hora
