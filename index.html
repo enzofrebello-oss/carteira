@@ -2,7 +2,7 @@
 <title>Carteira</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#ebe9ea">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" id="appleIcon" href="icon-192.png">
 <meta name="claude:search" content="Um app de carteira para celular onde se guardam fotos de cartões e cupons. O cartão aparece em pé no centro e vira ao arrastar para ver frente e verso. Fundo claro com azul escuro.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <style>
@@ -95,7 +95,7 @@ nav .on .cut{stroke:#f8f7f8}
  <button id="nOptions"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Opções</button>
 </nav>
 <div id="veil" class="hide"><div id="sheet"></div></div>
-<div id="crop" class="hide"><p>Arraste os cantos até a borda do cartão</p><canvas id="cv"></canvas>
+<div id="crop" class="hide"><p id="cropTip">Arraste os cantos até a borda do cartão</p><canvas id="cv"></canvas>
  <label>Endireitar<input type="range" id="cTilt" min="-30" max="30" step="0.5" value="0"></label>
  <div class="row"><button class="btn" id="cCancel">Cancelar</button><button class="btn" id="cRotate">Girar</button><button class="btn fill" id="cOk">Usar foto</button></div></div>
 <div id="toast" class="hide"></div>
@@ -224,8 +224,32 @@ function options(){
   el('button',{className:'main',onclick:()=>{current=c.id;pref.set(c.id);side='front';view='card';closeSheet();render()}},el('b',{textContent:c.name}),el('span',{textContent:c.type})),
   el('button',{className:'x',style:'color:var(--navy)',textContent:'Editar',onclick:()=>cardForm(c)}),
   el('button',{className:'x',textContent:'Excluir',onclick:()=>confirmDelete('cards',c,c.name)})));
- openSheet(el('h2',{textContent:'Trocar de cartão'}),...(list.length?list:[el('div',{className:'empty-msg',textContent:'Adicione um cartão em Carteira.'})]));
+ openSheet(el('h2',{textContent:'Trocar de cartão'}),...(list.length?list:[el('div',{className:'empty-msg',textContent:'Adicione um cartão em Carteira.'})]),
+  ...(window.Android||!('serviceWorker' in navigator)?[]:[el('button',{className:'btn block',id:'bIcone',style:'margin-top:14px',textContent:'Mudar ícone do app',onclick:()=>iconSheet()})]));
 }
+
+/* icone do app: a foto fica so neste aparelho e o sw.js entrega ela no manifest */
+const ICO='icone-proprio',icoUrl=new URL('icone-proprio.json',location.href).href;
+async function icoLer(){try{const c=await caches.open(ICO),x=await c.match(icoUrl);return x?await x.json():null}catch(e){return null}}
+function icoAplicar(i){$('#appleIcon').href=i?i.i192:'icon-192.png';const l=document.querySelector('link[rel=manifest]'),n=l.cloneNode();l.remove();document.head.append(n)}
+async function icoSalvar(cv){
+ const lado=n=>{const o=el('canvas',{width:n,height:n}),g=o.getContext('2d');g.imageSmoothingQuality='high';g.fillStyle='#fff';g.fillRect(0,0,n,n);g.drawImage(cv,0,0,n,n);return o.toDataURL('image/png')};
+ try{const i={i192:lado(192),i512:lado(512)},c=await caches.open(ICO);
+  await c.put(icoUrl,new Response(JSON.stringify(i),{headers:{'Content-Type':'application/json'}}));icoAplicar(i);iconSheet(true)}
+ catch(e){toast('Não consegui salvar o ícone')}}
+async function iconSheet(novo){
+ const i=await icoLer();
+ const passos=['Saia e remova a Carteira da tela do celular. Se perguntar se quer apagar os dados, NÃO marque.','Abra este endereço no Chrome:','Toque nos três pontinhos, em Adicionar à tela inicial e em Instalar.'];
+ const fim=location.origin+location.pathname;
+ openSheet(el('h2',{textContent:'Ícone do app'}),
+  el('img',{id:'icoVer',src:i?i.i192:'icon-192.png',alt:'Ícone atual',style:'width:96px;height:96px;border-radius:26px;display:block;margin:4px auto 16px;box-shadow:0 4px 14px rgba(0,0,0,.2)'}),
+  ...(novo?[el('div',{className:'photo',style:'line-height:1.5;font-size:15px'},el('b',{textContent:'Falta trocar na tela do celular:'}),
+    ...passos.map((p,n)=>el('div',{style:'margin-top:8px',textContent:(n+1)+'. '+p})).flatMap((d,n)=>n===1?[d,el('div',{className:'code',style:'font-size:12px;overflow-wrap:anywhere',textContent:fim})]:[d])),
+   el('button',{className:'btn fill block',style:'margin-bottom:10px',textContent:'Copiar endereço',onclick:()=>{copy(fim);toast('Endereço copiado')}})]:[]),
+  el('button',{className:'btn block'+(novo?'':' fill'),id:'icoFoto',textContent:novo?'Escolher outra foto':'Escolher foto da galeria',onclick:()=>choose('#fGal',1,icoSalvar)}),
+  ...(i?[el('button',{className:'btn block',style:'margin-top:10px',textContent:'Voltar ao ícone original',onclick:async()=>{await (await caches.open(ICO)).delete(icoUrl);icoAplicar(null);iconSheet(true)}})]:[]));
+}
+icoLer().then(i=>{if(i)$('#appleIcon').href=i.i192});
 
 /* toque no espaco vazio: foto direto, sem formulario */
 function quickPhoto(c){
@@ -248,6 +272,7 @@ function choose(sel,ratio,done){cropRatio=ratio;cropDone=done;const i=$(sel);i.v
  im.onload=()=>{URL.revokeObjectURL(url);const q=Math.min(1,2000/Math.max(im.width,im.height));
   src=el('canvas',{width:Math.round(im.width*q),height:Math.round(im.height*q)});src.getContext('2d').drawImage(im,0,0,src.width,src.height);
   if(!cropRatio)return cropDone(shrink(src,1200));
+  $('#cropTip').textContent=cropRatio===1?'Arraste pra escolher a parte que vira ícone':'Arraste os cantos até a borda do cartão';
   $('#crop').classList.remove('hide');reset();};
  im.onerror=()=>toast('Não consegui abrir a foto');im.src=url;
 });
@@ -258,7 +283,8 @@ function straighten(){const a=tilt*Math.PI/180,c=Math.abs(Math.cos(a)),s=Math.ab
 function layout(){cv.width=cv.clientWidth;cv.height=cv.clientHeight;
  k=Math.min((cv.width-32)/work.width,(cv.height-32)/work.height);vx=(cv.width-work.width*k)/2;vy=(cv.height-work.height*k)/2}
 function reset(){tilt=0;$('#cTilt').value=0;straighten();layout();
- rect={x:work.width*.05,y:work.height*.05,w:work.width*.9,h:work.height*.9};paint()}
+ rect={x:work.width*.05,y:work.height*.05,w:work.width*.9,h:work.height*.9};
+ if(cropRatio===1){const q=Math.min(work.width,work.height)*.9;rect={x:(work.width-q)/2,y:(work.height-q)/2,w:q,h:q}}paint()}
 function paint(){cx.clearRect(0,0,cv.width,cv.height);cx.drawImage(work,vx,vy,work.width*k,work.height*k);
  const x=vx+rect.x*k,y=vy+rect.y*k,w=rect.w*k,h=rect.h*k;
  cx.fillStyle='rgba(13,14,24,.65)';cx.beginPath();cx.rect(0,0,cv.width,cv.height);cx.rect(x,y,w,h);cx.fill('evenodd');
@@ -279,11 +305,14 @@ cv.onpointermove=e=>{if(!grab||grab.id!==e.pointerId)return;
  else{let x1=o.x,y1=o.y,x2=o.x+o.w,y2=o.y+o.h;
   if(g.l)x1=lim(x1+dx,0,x2-min);if(g.rt)x2=lim(x2+dx,x1+min,work.width);
   if(g.t)y1=lim(y1+dy,0,y2-min);if(g.b)y2=lim(y2+dy,y1+min,work.height);
+  if(cropRatio===1){const w=x2-x1,h=y2-y1,lado=g.l||g.rt,alt=g.t||g.b;
+   const q=Math.min(lado&&alt?Math.max(w,h):lado?w:h,g.l?x2:work.width-x1,g.t?y2:work.height-y1);
+   if(g.l)x1=x2-q;else x2=x1+q;if(g.t)y1=y2-q;else y2=y1+q}
   rect={x:x1,y:y1,w:x2-x1,h:y2-y1}}
  paint()};
 $('#cTilt').oninput=e=>{const cxr=(rect.x+rect.w/2)-work.width/2,cyr=(rect.y+rect.h/2)-work.height/2;
  tilt=+e.target.value;straighten();layout();
- rect.w=Math.min(rect.w,work.width);rect.h=Math.min(rect.h,work.height);
+ rect.w=Math.min(rect.w,work.width);rect.h=Math.min(rect.h,work.height);if(cropRatio===1)rect.w=rect.h=Math.min(rect.w,rect.h);
  rect.x=Math.max(0,Math.min(work.width-rect.w,work.width/2+cxr-rect.w/2));
  rect.y=Math.max(0,Math.min(work.height-rect.h,work.height/2+cyr-rect.h/2));paint()};
 $('#cRotate').onclick=()=>{const r=el('canvas',{width:src.height,height:src.width}),g=r.getContext('2d');g.translate(r.width,0);g.rotate(Math.PI/2);g.drawImage(src,0,0);src=r;reset()};
@@ -291,7 +320,7 @@ function closeCrop(){$('#crop').classList.add('hide');grab=null}
 $('#cCancel').onclick=closeCrop;
 $('#cOk').onclick=()=>{const o=el('canvas',{width:Math.round(rect.w),height:Math.round(rect.h)});
  o.getContext('2d').drawImage(work,rect.x,rect.y,rect.w,rect.h,0,0,o.width,o.height);
- closeCrop();cropDone(shrink(o,1200))};
+ closeCrop();cropDone(cropRatio===1?o:shrink(o,1200))};
 
 /* navegação */
 window.goBack=()=>{
